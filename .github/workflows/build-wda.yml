@@ -1,0 +1,46 @@
+name: Build Unsigned WebDriverAgent IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-wda:
+    runs-on: macos-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Clone WebDriverAgent
+        run: git clone --depth 1 https://github.com/appium/WebDriverAgent.git WebDriverAgent
+
+      - name: Build WebDriverAgentRunner (unsigned, device)
+        working-directory: WebDriverAgent
+        run: |
+          xcodebuild clean build-for-testing \
+            -project WebDriverAgent.xcodeproj \
+            -scheme WebDriverAgentRunner \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Package into IPA
+        working-directory: WebDriverAgent
+        run: |
+          APP_PATH="build/Build/Products/Debug-iphoneos/WebDriverAgentRunner-Runner.app"
+          rm -rf Payload WebDriverAgentRunner.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r -9 WebDriverAgentRunner.ipa Payload
+
+      - name: Upload WebDriverAgentRunner.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebDriverAgentRunner-ipa
+          path: WebDriverAgent/WebDriverAgentRunner.ipa
+          if-no-files-found: error
+          retention-days: 14
